@@ -55,18 +55,22 @@ export const CONTRACT_PRESETS: ContractPreset[] = [
     graceTokens: 3,
     fixedDays: null,
     commitments: [
-      t({ label: 'Wake up', icon: '🌅', kind: 'time', target: 360, direction: 'at_most', weight: 2, important: true }),
+      // Each task says how it is proven. Ticks were too easy to fake, so most of these come
+      // from a timer, Apple Health, a live photo or a live check-in, and the honour-only
+      // ones can be answered once, in the evening, for that day only.
+      t({ label: 'Wake up', icon: '🌅', kind: 'time', target: 360, direction: 'at_most', weight: 2, important: true, proof: 'checkin', window: [240, 540] }),
       t({ label: 'Water', icon: '💧', kind: 'count', target: 3, unit: 'L', remindAt: 1200 }),
-      t({ label: 'Steps', icon: '👟', kind: 'count', target: 8000, unit: 'steps', remindAt: 1260 }),
-      t({ label: "Revise today's lectures", icon: '📝', kind: 'duration', target: 15, unit: 'min', remindAt: 1140 }),
+      t({ label: 'Steps', icon: '👟', kind: 'count', target: 8000, unit: 'steps', remindAt: 1260, proof: 'health' }),
+      t({ label: "Revise today's lectures", icon: '📝', kind: 'duration', target: 15, unit: 'min', remindAt: 1140, proof: 'timer' }),
       // Did you train or not. How long is Hevy's business.
-      t({ label: 'Workout', icon: '💪', weight: 2, important: true, remindAt: 1200 }),
-      t({ label: 'Deep study, phone away', icon: '📚', kind: 'duration', target: 60, unit: 'min', weight: 2, important: true, remindAt: 1260 }),
-      t({ label: 'No junk or sugary drinks', icon: '🥗', weight: 2, important: true }),
-      t({ label: 'Kitchen closed after 9 pm', icon: '🍽️', remindAt: 1260 }),
-      t({ label: 'Social media', icon: '📵', kind: 'duration', target: 60, direction: 'at_most', unit: 'min' }),
-      t({ label: 'In bed', icon: '🛏️', kind: 'time', target: 1380, direction: 'at_most', remindAt: 1350 }),
-      t({ label: 'Run', icon: '🏃', cadence: 'n_per_week', timesPerWeek: 1, weight: 2, important: true, remindAt: 1140 }),
+      t({ label: 'Workout', icon: '💪', weight: 2, important: true, remindAt: 1200, proof: 'health-or-photo' }),
+      t({ label: 'Deep study, phone away', icon: '📚', kind: 'duration', target: 60, unit: 'min', weight: 2, important: true, remindAt: 1260, proof: 'timer' }),
+      t({ label: 'No junk or sugary drinks', icon: '🥗', weight: 2, important: true, proof: 'evening', window: [1260, 1439] }),
+      t({ label: 'Kitchen closed after 9 pm', icon: '🍽️', remindAt: 1260, proof: 'evening', window: [1260, 1439] }),
+      t({ label: 'Social media', icon: '📵', kind: 'duration', target: 60, direction: 'at_most', unit: 'min', proof: 'evening', window: [1260, 1439] }),
+      t({ label: 'In bed', icon: '🛏️', kind: 'time', target: 1380, direction: 'at_most', remindAt: 1350, proof: 'checkin', window: [1260, 1439] }),
+      // Health can't tell a run from a gym session, so a run is shown with a photo.
+      t({ label: 'Run', icon: '🏃', cadence: 'n_per_week', timesPerWeek: 1, weight: 2, important: true, remindAt: 1140, proof: 'photo' }),
     ],
   },
   {

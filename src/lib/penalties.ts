@@ -28,7 +28,8 @@ export function exerciseFor(commitments: Commitment[], c: Commitment): Exercise 
 
 /**
  * Every must that was due and missed on a finished day, minus the ones already paid.
- * Today is still in play, and days before the contract was signed never count.
+ * Today is still in play, and days before the contract was signed never count. `since`
+ * starts the count over, so a change of rules does not open with a pile of old debt.
  */
 export function owedPenalties(
   arc: Arc,
@@ -36,6 +37,7 @@ export function owedPenalties(
   scores: DayScore[],
   records: DayRecord[],
   today: ISODate,
+  since: ISODate | null = null,
 ): Penalty[] {
   const paid = new Map(records.map((r) => [r.date, new Set(r.penaltiesDone ?? [])]))
   const signedOn = arc.signedAt ? toISODate(new Date(arc.signedAt)) : arc.startDate
@@ -43,7 +45,7 @@ export function owedPenalties(
   const out: Penalty[] = []
 
   for (const day of scores) {
-    if (day.date >= today || day.date < from || day.date < signedOn) continue
+    if (day.date >= today || day.date < from || day.date < signedOn || (since && day.date < since)) continue
     for (const r of day.results) {
       const c = r.commitment
       if (!c.important || !r.scheduled || r.satisfied || paid.get(day.date)?.has(c.id)) continue

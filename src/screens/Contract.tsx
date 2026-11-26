@@ -5,6 +5,7 @@ import { formatLong, formatShort, toISODate } from '../lib/dates'
 import { addCommitment, archiveCommitment, arcEnd, contractLocked, updateArc, updateCommitment } from '../lib/actions'
 import { COMMITMENT_LIBRARY, clockToMinutes, endToDays, formatAmount, minutesToClock } from '../lib/presets'
 import type { CommitmentTemplate } from '../lib/presets'
+import { clock12, PROOF_LABEL, proofOf } from '../lib/proof'
 import type { ArcData } from '../state/useArc'
 import type { Commitment } from '../lib/types'
 
@@ -167,6 +168,10 @@ export default function Contract({ data }: { data: ArcData }) {
                     {targetLabel(c)}
                     {c.remindAt != null && ` · ⏰ ${minutesToClock(c.remindAt)}`}
                   </div>
+                  <div className="text-muted text-[12px]">
+                    {PROOF_LABEL[proofOf(c)]}
+                    {c.window && ` · ${clock12(c.window[0])}–${clock12(c.window[1])}`}
+                  </div>
                 </div>
                 {c.important && <MustBadge />}
                 {!locked && <Chevron />}
@@ -180,7 +185,8 @@ export default function Contract({ data }: { data: ArcData }) {
           </Button>
         )}
         <p className="text-faint mt-3 px-1 text-[12.5px] leading-snug">
-          Miss a <span className="text-ember">Must</span> and you owe 10 push-ups or squats, 5 more each month.
+          Only today can be logged, and each task only the way it says above. Miss a{' '}
+          <span className="text-ember">Must</span> and you owe 10 push-ups or squats, 5 more each month.
         </p>
       </section>
 

@@ -1,18 +1,28 @@
 import { ThisWeek } from '../components/ThisWeek'
 import { IconChip, Label, List, Screen, ScreenTitle, Stat } from '../components/ui'
 import { scoreColor } from '../lib/color'
-import { formatShort } from '../lib/dates'
+import { logId } from '../db/schema'
+import { formatShort, startOfWeek } from '../lib/dates'
+import { isProven } from '../lib/proof'
 import { streakThreshold } from '../lib/scoring'
 import type { ArcData } from '../state/useArc'
 
 export default function Stats({ data }: { data: ArcData }) {
-  const { arc, streaks, weeks, rates, commitments, input, today } = data
+  const { arc, streaks, weeks, rates, commitments, input, today, entries, allScores } = data
   if (!arc || !streaks || !input) return null
 
   const pace = Math.round((streaks.elapsed / arc.totalDays) * 100)
   const weekAvg = weeks.map((w) => Math.round(w.total / w.days.length))
   const best = weekAvg.length ? Math.max(...weekAvg) : 0
   const bestIndex = weekAvg.lastIndexOf(best)
+
+  // Of this week's completed tasks, how many were backed by a timer, Health, a photo or a check-in.
+  const weekStart = startOfWeek(today)
+  const done = allScores
+    .filter((d) => d.date >= weekStart && d.date <= today)
+    .flatMap((d) => d.results.filter((r) => r.scheduled && r.satisfied).map((r) => logId(r.commitment.id, d.date)))
+  const proven = done.filter((id) => isProven(entries.get(id))).length
+  const provenPct = done.length ? Math.round((proven / done.length) * 100) : null
 
   const stats = [
     { label: 'Current streak', value: streaks.current, hint: `${streakThreshold(arc.strictness)}%+ keeps it` },
@@ -52,6 +62,20 @@ export default function Stats({ data }: { data: ArcData }) {
               />
             ))}
           </div>
+        </div>
+      )}
+
+      {provenPct !== null && (
+        <div className="border-line-soft flex items-center justify-between border-b px-1 py-4">
+          <div>
+            <div className="text-[14.5px] font-medium">Proven this week</div>
+            <div className="text-faint text-[12.5px]">
+              {proven} of {done.length} done tasks backed by a timer, Health, a photo or a check-in
+            </div>
+          </div>
+          <span className={`display tnum text-[28px] ${provenPct >= 80 ? 'text-ice-300' : provenPct < 50 ? 'text-fail' : ''}`}>
+            {provenPct}%
+          </span>
         </div>
       )}
 

@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { ProofThumb } from '../components/ProofCamera'
 import { Screen, ScreenTitle } from '../components/ui'
+import { logId } from '../db/schema'
 import { scoreColor } from '../lib/color'
 import { arcDay, formatLong, fromISODate, weekdayIndex } from '../lib/dates'
+import { isProven, SOURCE_ICON } from '../lib/proof'
 import type { DayScore } from '../lib/scoring'
+import type { LogEntry } from '../lib/types'
 import type { ArcData } from '../state/useArc'
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
@@ -30,8 +34,19 @@ function Dot({ cell, future }: { cell: DayScore; future: boolean }) {
   )
 }
 
+/** How a done task was shown to be done: ⏱ ❤️ 📷 🕘, or just "ticked" when nothing backs it. */
+function ProvenBy({ entry, commitmentId, date }: { entry?: LogEntry; commitmentId: string; date: string }) {
+  if (!isProven(entry)) return <span className="text-muted">ticked</span>
+  return (
+    <span className="text-ice-300 inline-flex items-center gap-1.5">
+      {entry?.source === 'photo' && <ProofThumb commitmentId={commitmentId} date={date} size={22} />}
+      {SOURCE_ICON[entry?.source ?? '']} proven
+    </span>
+  )
+}
+
 export default function Grid({ data }: { data: ArcData }) {
-  const { arc, allScores, today, streaks } = data
+  const { arc, allScores, today, streaks, entries } = data
   const [selected, setSelected] = useState<DayScore | null>(null)
   const detailRef = useRef<HTMLDivElement>(null)
 
@@ -154,7 +169,7 @@ export default function Grid({ data }: { data: ArcData }) {
                     {!r.scheduled ? (
                       <span className="text-faint">not due</span>
                     ) : r.satisfied ? (
-                      <span className="text-ice-300">Done</span>
+                      <ProvenBy entry={entries.get(logId(r.commitment.id, selected.date))} commitmentId={r.commitment.id} date={selected.date} />
                     ) : (
                       <span className="text-faint tnum">{Math.round(r.fraction * 100)}%</span>
                     )}

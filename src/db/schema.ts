@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import { toISODate } from '../lib/dates'
 import { CONTRACT_PRESETS } from '../lib/presets'
 import type {
   Arc, Commitment, DayRecord, JournalEntry, LogEntry, Photo, Settings,
@@ -74,8 +75,35 @@ class ColdArcDB extends Dexie {
           l.value = 1
         })
       })
+    // Ticks were too easy to fake, so tasks now carry how they are proven and when they can
+    // be logged. Contracts already signed (and locked) take this from their preset.
+    this.version(5)
+      .stores({})
+      .upgrade(async (tx) => {
+        const rules = new Map(
+          CONTRACT_PRESETS.map((p) => [
+            p.id,
+            new Map(p.commitments.map((c) => [c.label, { proof: c.proof, window: c.window }])),
+          ]),
+        )
+        const presetOf = new Map((await tx.table<Arc>('arcs').toArray()).map((a) => [a.id, a.presetId]))
+        await tx
+          .table<Commitment>('commitments')
+          .toCollection()
+          .modify((c) => {
+            const rule = rules.get(presetOf.get(c.arcId) ?? '')?.get(c.label)
+            if (!rule || c.proof !== undefined) return
+            if (rule.proof) c.proof = rule.proof
+            if (rule.window) c.window = rule.window
+          })
+        // Penalties start counting from today under the new rules, not from the old ticks.
+        await tx.table<Settings>('settings').put({ key: STRICT_SINCE_KEY, value: toISODate(new Date()) })
+      })
   }
 }
+
+/** The day proof-based rules took over; penalties count from here. */
+export const STRICT_SINCE_KEY = 'strictSince'
 
 export const db = new ColdArcDB()
 

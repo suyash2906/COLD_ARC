@@ -28,9 +28,12 @@ export interface ArcData {
   streaks: StreakInfo | null
   weeks: WeekSummary[]
   rates: Map<string, { done: number; scheduled: number; rate: number }>
+  /** Every log of the arc by id, so screens can show how each value was proven. */
+  entries: Map<string, LogEntry>
 }
 
 const EMPTY_RATES = new Map<string, { done: number; scheduled: number; rate: number }>()
+const EMPTY_ENTRIES = new Map<string, LogEntry>()
 
 /**
  * One hook for the whole local dataset. Everything is derived from Dexie live queries,
@@ -68,6 +71,7 @@ export function useArcData(): ArcData {
         streaks: null,
         weeks: [],
         rates: EMPTY_RATES,
+        entries: EMPTY_ENTRIES,
       }
     }
 
@@ -93,6 +97,7 @@ export function useArcData(): ArcData {
       streaks,
       weeks: summarizeWeeks(elapsed),
       rates: commitmentRates(elapsed),
+      entries: new Map(logs.map((l) => [l.id, l])),
     }
   }, [arc, commitments, logs, today])
 }

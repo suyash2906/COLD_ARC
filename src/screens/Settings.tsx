@@ -1,10 +1,22 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Reminders } from '../components/Reminders'
 import { Button, Label, List, Row, Screen, ScreenTitle } from '../components/ui'
-import { arcEnd, contractLocked, endArc, exportArc, importArc } from '../lib/actions'
-import { requestPersistence } from '../db/schema'
-import { formatShort } from '../lib/dates'
+import {
+  arcEnd,
+  cancelEndArc,
+  contractLocked,
+  END_REQUEST_KEY,
+  END_WAIT_MS,
+  endArc,
+  exportArc,
+  importArc,
+  requestEndArc,
+} from '../lib/actions'
+import { getSetting, requestPersistence } from '../db/schema'
+import { formatLong, formatShort, toISODate } from '../lib/dates'
+import { clock12 } from '../lib/proof'
 import type { ArcData } from '../state/useArc'
 
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent)
@@ -144,18 +156,7 @@ export default function Settings({ data }: { data: ArcData }) {
         </List>
       </section>
 
-      <section className="mt-9">
-        <Button
-          variant="danger"
-          onClick={() => {
-            if (confirm('End this arc? Your history is kept, but you will start a new contract.')) {
-              void endArc(arc.id, 'completed')
-            }
-          }}
-        >
-          End this arc
-        </Button>
-      </section>
+      <EndArc arcId={arc.id} />
 
       <p className="text-faint mt-8 text-center text-[12px] leading-relaxed">
         Cold Arc · everything local by default
@@ -163,5 +164,54 @@ export default function Settings({ data }: { data: ArcData }) {
         No account, no server, nothing uploaded.
       </p>
     </Screen>
+  )
+}
+
+/**
+ * Quitting on a bad day is the easiest way out of an arc, so ending one takes 24 hours to
+ * go through. By the time it can be confirmed, the bad day is over.
+ */
+function EndArc({ arcId }: { arcId: string }) {
+  const requested = useLiveQuery(() => getSetting<number | null>(END_REQUEST_KEY, null), [], null)
+  // Read once when the screen opens; coming back to it after a day re-reads it.
+  const [openedAt] = useState(Date.now)
+
+  if (!requested) {
+    return (
+      <section className="mt-9">
+        <Button
+          variant="danger"
+          onClick={() => {
+            if (confirm('Ending an arc takes 24 hours to go through, so a bad day cannot end it. Start the clock?')) {
+              void requestEndArc()
+            }
+          }}
+        >
+          End this arc
+        </Button>
+      </section>
+    )
+  }
+
+  const readyAt = requested + END_WAIT_MS
+  const when = new Date(readyAt)
+  const ready = openedAt >= readyAt
+
+  return (
+    <section className="mt-9 space-y-2">
+      <p className="text-muted px-1 text-center text-[13.5px] leading-relaxed">
+        {ready
+          ? 'A day has passed. Still want to end it? Your history is kept.'
+          : `Ending requested. You can confirm from ${formatLong(toISODate(when))}, ${clock12(when.getHours() * 60 + when.getMinutes())}.`}
+      </p>
+      {ready && (
+        <Button variant="danger" onClick={() => void endArc(arcId, 'completed')}>
+          End this arc now
+        </Button>
+      )}
+      <Button variant="secondary" onClick={() => void cancelEndArc()}>
+        Keep going
+      </Button>
+    </section>
   )
 }

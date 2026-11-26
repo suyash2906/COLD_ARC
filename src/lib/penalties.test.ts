@@ -84,6 +84,15 @@ describe('penalties', () => {
     expect(owed({}, today, [paid])).toEqual([])
   })
 
+  it('starts the count over from a given day', () => {
+    const today = addDays(START, 5)
+    const input: ScoringInput = { arc, commitments: all, logs: new Map() }
+    const scores = scoreRange(input, arcDates(arc))
+    const since = addDays(START, 4)
+    const dates = new Set(owedPenalties(arc, all, scores, [], today, since).map((p) => p.date))
+    expect([...dates]).toEqual([since])
+  })
+
   it('lets unpaid penalties expire after a week', () => {
     const today = addDays(START, 10)
     const dates = new Set(owed({}, today).map((p) => p.date))

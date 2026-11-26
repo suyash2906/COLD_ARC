@@ -1,6 +1,8 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CommitmentRow } from '../components/CommitmentRow'
+import { getSetting, STRICT_SINCE_KEY } from '../db/schema'
 import { HealthSync } from '../components/HealthSync'
 import { ParticleField } from '../components/ParticleField'
 import { ReorderList } from '../components/ReorderList'
@@ -38,14 +40,23 @@ function useNudge(): number {
   return count
 }
 
-/** True from 6pm local time, re-checked every minute so the warning switches on by itself. */
-function useIsEvening(): boolean {
-  const [evening, setEvening] = useState(() => new Date().getHours() >= EVENING_HOUR)
+/** Minutes past midnight, kept current so task windows and the 6pm warning switch by themselves. */
+function useMinutes(): number {
+  const read = () => {
+    const d = new Date()
+    return d.getHours() * 60 + d.getMinutes()
+  }
+  const [minutes, setMinutes] = useState(read)
   useEffect(() => {
-    const id = window.setInterval(() => setEvening(new Date().getHours() >= EVENING_HOUR), 60_000)
-    return () => window.clearInterval(id)
+    const id = window.setInterval(() => setMinutes(read()), 30_000)
+    const onVisible = () => document.visibilityState === 'visible' && setMinutes(read())
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [])
-  return evening
+  return minutes
 }
 
 function Chevron({ dir }: { dir: 'left' | 'right' }) {
@@ -81,7 +92,7 @@ function Owed({ arcId, penalties }: { arcId: string; penalties: Penalty[] }) {
         )}
       </div>
       <div className="display tnum mt-1 text-[26px]">{summarize(penalties)}</div>
-      <p className="text-muted mt-1 text-[12.5px]">For the musts you missed. Do them, then tick them off.</p>
+      <p className="text-muted mt-1 text-[12.5px]">For the musts you missed. Today's tasks stay locked until these are done.</p>
       <ul className="mt-3 divide-y divide-white/[0.06] border-t border-white/[0.06]">
         {shown.map((p) => (
           <li key={`${p.date}:${p.commitment.id}`} className="flex items-center gap-3 py-2.5">
@@ -120,9 +131,11 @@ export default function Today({ data }: { data: ArcData }) {
   const dayRecord = useDayRecord(arc?.id, date)
   const [journalDraft, setJournalDraft] = useState<string | null>(null)
 
-  const evening = useIsEvening()
+  const now = useMinutes()
+  const evening = now >= EVENING_HOUR * 60
   const nudge = useNudge()
   const records = useDayRecords(arc?.id)
+  const strictSince = useLiveQuery(() => getSetting<string | null>(STRICT_SINCE_KEY, null), [], null)
   const [reordering, setReordering] = useState(false)
 
   if (!arc || !input) return null
@@ -137,7 +150,9 @@ export default function Today({ data }: { data: ArcData }) {
   // A past day is over, so a low score there is already a miss; today gets until 6pm.
   const behind = day.total > 0 && day.score < LOW_SCORE && (date < today || evening)
   const locked = contractLocked(arc, today)
-  const owed = owedPenalties(arc, data.commitments, data.allScores, records ?? [], today)
+  const owed = owedPenalties(arc, data.commitments, data.allScores, records ?? [], today, strictSince)
+  // Reps first, then the day: owed penalties lock every task until they are paid.
+  const frozen = owed.length > 0
   const costOf = (c: Commitment) => (c.important ? `${repsFor(arc, date)} ${exerciseFor(data.commitments, c)}` : undefined)
   // Stagger the zoom down the list, counting only the tasks it applies to.
   let dueIndex = 0
@@ -236,6 +251,9 @@ export default function Today({ data }: { data: ArcData }) {
               return (
                 <CommitmentRow
                   key={r.commitment.id}
+                  today={today}
+                  now={now}
+                  frozen={frozen}
                   arc={arc}
                   result={r}
                   date={date}

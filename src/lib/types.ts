@@ -17,6 +17,23 @@ export type Strictness = 'strict' | 'forgiving'
 
 export type ArcStatus = 'active' | 'completed' | 'abandoned'
 
+/**
+ * What it takes to count a commitment as done. Anything but `manual` is either proven
+ * (a timer, Apple Health, a live photo, a live check-in) or an honour answer that can only
+ * be given inside its evening window.
+ */
+export type ProofKind =
+  | 'manual' // logged by hand, today only
+  | 'checkin' // a button that records the time it was pressed
+  | 'timer' // minutes come only from in-app focus sessions
+  | 'health' // value comes only from an Apple Health sync
+  | 'health-or-photo' // Health sync, or a photo taken live with the camera
+  | 'photo' // a photo taken live with the camera
+  | 'evening' // an honest answer, only inside its window
+
+/** Where a logged value came from. Old logs have none and count as plain ticks. */
+export type LogSource = 'manual' | 'checkin' | 'timer' | 'health' | 'photo'
+
 export interface Arc {
   id: string
   name: string
@@ -51,6 +68,10 @@ export interface Commitment {
   important?: boolean
   /** Minutes past midnight after which a reminder names it if it is still undone. */
   remindAt?: number | null
+  /** How completion has to be shown. Missing means `manual`. */
+  proof?: ProofKind
+  /** Minutes past midnight [from, to] when it can be logged. Missing means any time today. */
+  window?: [number, number] | null
   order: number
   archivedAt: number | null
 }
@@ -63,6 +84,7 @@ export interface LogEntry {
   date: ISODate
   value: number
   loggedAt: number
+  source?: LogSource
 }
 
 export interface DayRecord {
