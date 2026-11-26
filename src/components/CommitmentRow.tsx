@@ -176,7 +176,8 @@ export function CommitmentRow({
           c={c}
           detail={
             <>
-              ❤️ goal {formatQuantity(c.target, c.unit)} from Health
+              ❤️ goal {formatQuantity(c.target, c.unit)}
+              {value === null ? ' · tap Sync above to fill' : ' from Health'}
               <Cost penalty={cost} />
             </>
           }
